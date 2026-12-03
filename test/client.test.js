@@ -762,6 +762,59 @@ test('the invite is refused when it cannot reach the peer', async () => {
   assert.match(env.document.getElementById('toast').textContent, /соединени/i);
 });
 
+for (const isHost of [true, false]) {
+  const role = isHost ? 'host' : 'guest';
+  test(`the ${role}'s paddle follows touch on their near edge`, async () => {
+    const env = createBrowser();
+    const { app, them } = await twoPlayerCall(env, isHost
+      ? { me: 'aaaa', them: 'zzzz' }
+      : { me: 'zzzz', them: 'aaaa' });
+    const board = env.document.getElementById('game-board');
+    const fills = [];
+    const canvas = env.document.getElementById('game-canvas');
+    canvas.getContext = () => ({
+      setTransform() {},
+      fillRect(...rect) { fills.push(rect); },
+      beginPath() {},
+      arc() {},
+      fill() {},
+    });
+    canvas.getBoundingClientRect = () => ({ left: 20, width: 200 });
+    let captured;
+    board.setPointerCapture = (id) => { captured = id; };
+
+    await gameMsg(app, them, { op: 'invite', v: 1 });
+    env.document.getElementById('game-invite-accept').click();
+    try {
+      assert.strictEqual(app.game.isHost, isHost);
+      const touch = (type, clientX) => {
+        const event = new env.window.MouseEvent(type, { bubbles: true, clientX, buttons: 1 });
+        Object.defineProperties(event, {
+          pointerId: { value: 7 },
+          pointerType: { value: 'touch' },
+        });
+        board.dispatchEvent(event);
+      };
+      touch('pointerdown', 70);
+      assert.strictEqual(captured, 7);
+      touch('pointermove', 170);
+
+      // Draw the same canvas the player sees. The background and net are
+      // drawn first; the two paddles follow in local/opponent order.
+      fills.length = 0;
+      app.game.draw();
+      const [, , width, height] = fills[0];
+      const [x, y, w, h] = fills[2];
+      const [, theirY, , theirH] = fills[3];
+      assert.strictEqual(x + w / 2, width * 0.75, 'own paddle follows the local drag');
+      assert.ok(y + h / 2 > height / 2, 'own paddle is on the near half');
+      assert.ok(theirY + theirH / 2 < height / 2, 'opposing paddle is on the far half');
+    } finally {
+      env.document.getElementById('game-exit-btn').click();
+    }
+  });
+}
+
 test('the guest stops showing the countdown once the ball is live', async () => {
   // The guest never runs the simulation, so a state message is the only thing
   // that can clear the "get ready" overlay for it.

@@ -596,9 +596,12 @@ class PongGame {
         ctx.fillStyle = 'rgba(255,255,255,0.14)';
         ctx.fillRect(0, PONG.H / 2 - 1, PONG.W, 2);
 
-        const mine = this._project(this.myPaddleX, PONG.H - PONG.PADDLE_INSET);
+        // The guest defends canonical top, which _project puts on-screen near.
+        const top = PONG.PADDLE_INSET;
+        const bottom = PONG.H - top;
+        const mine = this._project(this.myPaddleX, this.isHost ? bottom : top);
         const theirCanonicalX = this.isHost ? this.guestX : this.hostX;
-        const theirs = this._project(theirCanonicalX, PONG.PADDLE_INSET);
+        const theirs = this._project(theirCanonicalX, this.isHost ? top : bottom);
 
         ctx.fillStyle = '#667eea';
         ctx.fillRect(mine.x - PONG.PADDLE_W / 2, mine.y - PONG.PADDLE_H / 2, PONG.PADDLE_W, PONG.PADDLE_H);
